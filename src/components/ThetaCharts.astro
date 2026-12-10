@@ -1,0 +1,464 @@
+---
+/**
+ * Interactive charts for the Theta-200M post. The Markdown places
+ * <figure class="theta-chart" data-chart="c1|c2|c3"> with a <noscript> PNG fallback;
+ * src/lib/theta-charts.ts renders the charts into them. Colors follow the site's
+ * light/dark custom properties.
+ */
+---
+
+<script>
+  // The layout imports this component for every post, so load the chart code only where it is used.
+  if (document.querySelector('figure.theta-chart')) {
+    import('../lib/theta-charts').then(({ mountThetaCharts }) => mountThetaCharts());
+  }
+</script>
+
+<style is:global>
+  .theta-chart {
+    position: relative;
+    container-type: inline-size;
+    font-family: var(--sans);
+    font-size: 1rem;
+    line-height: 1.4;
+    color: var(--fg);
+
+    --tc-bar: #c8c4b8;
+    --tc-green: #3c6e54;
+    --tc-blue: #46637f;
+    --tc-warn: #4c4b48;
+    --tc-refline: rgb(31 30 29 / 0.5);
+    --tc-soft: rgb(154 74 48 / 0.1);
+    --tc-soft-strong: rgb(154 74 48 / 0.16);
+    --tc-tip-bg: #ffffff;
+    --tc-shadow: 0 12px 32px rgb(20 20 19 / 0.14), 0 1px 3px rgb(20 20 19 / 0.08);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .theta-chart {
+      --tc-bar: #57544c;
+      --tc-green: #6db08a;
+      --tc-blue: #83a7c7;
+      --tc-warn: #bcbab2;
+      --tc-refline: rgb(232 230 220 / 0.45);
+      --tc-soft: rgb(221 154 124 / 0.11);
+      --tc-soft-strong: rgb(221 154 124 / 0.18);
+      --tc-tip-bg: #2b2a27;
+      --tc-shadow: 0 12px 32px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.4);
+    }
+  }
+
+  /* Reserve roughly the rendered height so the page does not jump when the script runs. */
+  .theta-chart:not([data-ready])[data-chart='c1'] { min-height: 30.3rem; }
+  .theta-chart:not([data-ready])[data-chart='c2'] { min-height: 37.25rem; }
+  .theta-chart:not([data-ready])[data-chart='c3'] { min-height: 27.7rem; }
+  @container (max-width: 560px) {
+    .theta-chart:not([data-ready])[data-chart='c1'] { min-height: 37.6rem; }
+    .theta-chart:not([data-ready])[data-chart='c2'] { min-height: 45.9rem; }
+    .theta-chart:not([data-ready])[data-chart='c3'] { min-height: 32.7rem; }
+  }
+  .theta-chart noscript img { width: 100%; }
+
+  .theta-chart button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    text-align: inherit;
+    cursor: default;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .tc-card {
+    --lab: 12.5rem;
+    --num: 3.5rem;
+    --gap: 0.85rem;
+    background: var(--bg);
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    padding: 1.5rem 1.75rem 1rem;
+  }
+  .tc-card--c3 { --lab: 11.5rem; --num: 7.5rem; }
+  .tc-rows--drift { --lab: 12.5rem; --num: 4.25rem; }
+
+  .tc-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+  .tc-title {
+    font-family: var(--serif);
+    font-size: 1.25rem;
+    font-weight: 500;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    color: var(--heading);
+  }
+  .tc-sub {
+    margin-top: 0.3rem;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--muted);
+  }
+  .theta-chart .tc-pill {
+    flex-shrink: 0;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    white-space: nowrap;
+    color: var(--muted);
+    background: var(--tint);
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    padding: 0.2rem 0.65rem;
+  }
+  .theta-chart .tc-pill--tip { cursor: help; }
+  .theta-chart .tc-pill--tip:hover,
+  .theta-chart .tc-pill--tip.is-active {
+    color: var(--heading);
+    border-color: var(--rule-strong);
+  }
+
+  .tc-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1.1rem;
+    margin: 0.9rem 0 0.5rem;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+  .tc-key {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .tc-key i {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+  .tc-key i.tc-key-dot { border-radius: 50%; }
+  .tc-key i.tc-key-dash {
+    height: 0;
+    border-top: 2px dashed var(--fg);
+    opacity: 0.5;
+    border-radius: 0;
+  }
+  .theta-chart button.tc-key {
+    cursor: help;
+    text-decoration: underline dotted var(--rule-strong);
+    text-underline-offset: 3px;
+  }
+  .theta-chart button.tc-key:hover,
+  .theta-chart button.tc-key.is-active {
+    color: var(--heading);
+    text-decoration-color: currentColor;
+  }
+
+  /* Rows: label | plot | value, sharing column sizes with the axis and overlay. */
+  .tc-axis,
+  .tc-row {
+    display: grid;
+    grid-template-columns: var(--lab) minmax(0, 1fr) var(--num);
+    column-gap: var(--gap);
+    align-items: center;
+  }
+  .tc-axis { height: 1.4rem; }
+  .tc-axis-plot {
+    position: relative;
+    height: 100%;
+  }
+  .theta-chart .tc-ref {
+    position: absolute;
+    bottom: 0.2rem;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    white-space: nowrap;
+    color: var(--fg);
+    opacity: 0.8;
+    cursor: help;
+    text-decoration: underline dotted var(--rule-strong);
+    text-underline-offset: 3px;
+  }
+  .theta-chart .tc-ref:hover,
+  .theta-chart .tc-ref.is-active {
+    opacity: 1;
+    text-decoration-color: currentColor;
+  }
+  .tc-ref--before { transform: translateX(calc(-100% - 6px)); }
+  .tc-ref--after { transform: translateX(6px); }
+  .tc-ref--center { transform: translateX(-50%); }
+
+  .tc-rows { position: relative; }
+  .tc-overlay {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--lab) + var(--gap));
+    right: calc(var(--num) + var(--gap));
+    pointer-events: none;
+  }
+  .tc-overlay i {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-left: 1.5px dashed var(--tc-refline);
+  }
+  .tc-overlay i.tc-zero {
+    top: 0.35rem;
+    border-left: 1.5px solid var(--tc-refline);
+  }
+
+  .theta-chart .tc-row {
+    position: relative;
+    isolation: isolate;
+    width: 100%;
+    min-height: 2.6rem;
+    padding: 0.35rem 0;
+  }
+  .theta-chart .tc-row--compact { min-height: 2.1rem; padding: 0.2rem 0; }
+  .tc-row::before {
+    content: '';
+    position: absolute;
+    inset: 0 -0.6rem;
+    z-index: -1;
+    border-radius: 6px;
+    transition: background-color 0.12s ease, box-shadow 0.12s ease;
+  }
+  .tc-row:hover::before,
+  .tc-row.is-active::before { background: var(--tint); }
+  .tc-row.is-hero::before { background: var(--tc-soft); }
+  .tc-row.is-hero:hover::before,
+  .tc-row.is-hero.is-active::before { background: var(--tc-soft-strong); }
+  .theta-chart .tc-row:focus-visible { outline: none; }
+  .tc-row:focus-visible::before { box-shadow: inset 0 0 0 2px var(--accent); }
+  .tc-row--sep { margin-top: 0.35rem; }
+  .tc-row--sep::after {
+    content: '';
+    position: absolute;
+    top: -0.2rem;
+    left: 0;
+    right: 0;
+    border-top: 1px solid var(--rule);
+  }
+
+  .tc-label {
+    font-size: 0.9rem;
+    font-weight: 500;
+    line-height: 1.25;
+    color: var(--heading);
+  }
+  .tc-tag {
+    font-weight: 400;
+    font-size: 0.78rem;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .tc-val {
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+  .tc-k-theta .tc-val { color: var(--accent); font-weight: 600; }
+  .tc-k-ref .tc-val { color: var(--tc-green); font-weight: 600; }
+  .tc-up .tc-val { color: var(--accent); font-weight: 600; }
+  .tc-down .tc-val { color: var(--tc-green); font-weight: 600; }
+  .tc-val-arrow { margin: 0 0.3em; opacity: 0.5; }
+  .tc-val-fix { color: var(--accent); font-weight: 600; }
+
+  .tc-track {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 1.25rem;
+  }
+  .tc-bar {
+    height: 11px;
+    border-radius: 3px;
+    background: var(--tc-bar);
+  }
+  .tc-k-ref .tc-bar { background: var(--tc-green); }
+  .tc-k-theta .tc-bar { background: var(--accent); }
+  .tc-k-warn .tc-bar { background: var(--tc-warn); }
+
+  .tc-track--center::before,
+  .tc-track--line::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: var(--rule);
+  }
+  .tc-track--center .tc-bar {
+    position: absolute;
+    height: 9px;
+    border-radius: 2px;
+  }
+  .tc-up .tc-bar { background: var(--accent); }
+  .tc-down .tc-bar { background: var(--tc-green); }
+
+  .tc-span {
+    position: absolute;
+    height: 3px;
+    background: var(--accent);
+    opacity: 0.55;
+  }
+  .tc-dot {
+    position: absolute;
+    border-radius: 50%;
+    border: 2px solid var(--bg);
+    transform: translateX(-50%);
+    transition: transform 0.12s ease;
+  }
+  .tc-dot--base { width: 11px; height: 11px; background: var(--tc-bar); }
+  .tc-dot--fix { width: 14px; height: 14px; background: var(--accent); }
+  .tc-row:hover .tc-dot,
+  .tc-row.is-active .tc-dot { transform: translateX(-50%) scale(1.2); }
+
+  /* Fade the other rows' marks while one row is active. */
+  .tc-mark { transition: opacity 0.12s ease; }
+  .tc-rows.has-active .tc-row:not(.is-active) .tc-mark { opacity: 0.5; }
+  .tc-rows.has-active .tc-row:not(.is-active) .tc-span { opacity: 0.25; }
+
+  .tc-subhead {
+    margin: 1.1rem 0 0.4rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  /* Chart 2 curve (SVG drawn at the container's pixel width). */
+  .tc-curve {
+    position: relative;
+    margin-top: 0.35rem;
+    border-radius: 6px;
+    touch-action: pan-y;
+  }
+  .tc-curve:focus-visible { outline-offset: 4px; }
+  .tc-curve svg { overflow: visible; }
+  .tc-grid { stroke: var(--rule); stroke-width: 1; }
+  .tc-one { stroke: var(--tc-refline); stroke-width: 1.5; stroke-dasharray: 5 4; }
+  .tc-tick {
+    fill: var(--muted);
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+  .tc-area { fill: var(--accent); fill-opacity: 0.1; }
+  .tc-line { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+  .tc-line--full { stroke: var(--fg); stroke-opacity: 0.45; stroke-width: 1.9; stroke-dasharray: 4 3; }
+  .tc-line--lnw { stroke: var(--tc-blue); stroke-width: 2; }
+  .tc-line--d1 { stroke: var(--accent); stroke-width: 2.5; }
+  .tc-pt { fill: var(--accent); stroke: var(--bg); stroke-width: 1.6; }
+  .tc-guide { stroke: var(--rule-strong); stroke-width: 1; opacity: 0; }
+  .tc-hl { opacity: 0; stroke: var(--bg); stroke-width: 2; }
+  .tc-hl--full { fill: var(--muted); }
+  .tc-hl--lnw { fill: var(--tc-blue); }
+  .tc-hl--d1 { fill: var(--accent); }
+  .tc-curve svg.is-active .tc-guide,
+  .tc-curve svg.is-active .tc-hl { opacity: 1; }
+
+  .tc-foot {
+    margin-top: 0.85rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--rule);
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+
+  /* Tooltip */
+  .tc-tip {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 20;
+    width: max-content;
+    max-width: min(20rem, calc(100% - 16px));
+    padding: 0.6rem 0.75rem 0.65rem;
+    background: var(--tc-tip-bg);
+    color: var(--fg);
+    border: 1px solid var(--rule-strong);
+    border-radius: 8px;
+    box-shadow: var(--tc-shadow);
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    line-height: 1.45;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(3px);
+    transition: opacity 0.12s ease, transform 0.12s ease, visibility 0s linear 0.12s;
+  }
+  .tc-tip.is-shown {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: opacity 0.12s ease, transform 0.12s ease;
+  }
+  .tc-tip-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.5rem;
+    font-weight: 600;
+    color: var(--heading);
+  }
+  .tc-tip-badge {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    font-weight: 500;
+    color: var(--accent);
+    background: var(--tc-soft-strong);
+    border-radius: 999px;
+    padding: 0.05rem 0.45rem;
+  }
+  .tc-tip dl {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 0.15rem 1rem;
+    margin: 0.45rem 0 0;
+  }
+  .tc-tip dt { color: var(--muted); }
+  .tc-tip dd {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: var(--heading);
+  }
+  .theta-chart .tc-tip-note {
+    margin: 0.45rem 0 0;
+    color: var(--muted);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .theta-chart *,
+    .theta-chart *::before { transition: none !important; }
+  }
+
+  @container (max-width: 560px) {
+    .tc-card {
+      --lab: 7.25rem;
+      --num: 3rem;
+      --gap: 0.55rem;
+      padding: 1.1rem 0.95rem 0.85rem;
+    }
+    .tc-card--c3 { --lab: 6.25rem; --num: 3.6rem; }
+    .tc-rows--drift { --lab: 8.25rem; --num: 3.6rem; }
+    .tc-title { font-size: 1.1rem; }
+    .tc-head { flex-direction: column; gap: 0.6rem; }
+    .tc-label { font-size: 0.8rem; }
+    .tc-tag { display: block; font-size: 0.72rem; }
+    .tc-val { font-size: 0.78rem; }
+    .tc-card--c3 .tc-val { display: flex; flex-direction: column; line-height: 1.2; }
+    .tc-card--c3 .tc-val-arrow { display: none; }
+    .tc-card--c3 .tc-val-base { font-size: 0.72rem; order: 1; }
+  }
+</style>

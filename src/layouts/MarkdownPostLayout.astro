@@ -2,6 +2,7 @@
 import BaseLayout from './BaseLayout.astro';
 import { formatDate, tagSlug } from '../lib/site';
 import BlindTestEmbed from '../components/BlindTestEmbed.astro';
+import ThetaCharts from '../components/ThetaCharts.astro';
 
 const { frontmatter } = Astro.props;
 const isRu = Astro.url.pathname.startsWith('/ru');
@@ -38,6 +39,7 @@ const image = frontmatter.image?.url ?? frontmatter.image?.src;
     </header>
 
     {frontmatter.embed === 'jxl-blind-test' && <BlindTestEmbed />}
+    {frontmatter.embed === 'theta-charts' && <ThetaCharts />}
 
     <div class="prose">
       <slot />

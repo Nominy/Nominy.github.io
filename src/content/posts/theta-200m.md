@@ -7,23 +7,30 @@ image:
   url: "/posts/theta-200m/nafty1_metrics_vs_function.png"
   alt: "GPT-2 124M weight compression vs. language loss"
 tags: ["machine learning", "weight space", "autoencoders", "gpt-2"]
+embed: "theta-charts"
 ---
 
 Weight Space Labs released Theta (200M/1B/3B, MIT) with clean vision and language evaluation zoos. I ran local checks on their smallest checkpoint, `theta-200m` (1B and 3B were not tested), on one 16GB GPU across stock GPT-2, a small transformer trained locally, and their ViT-S and small GPT-2 zoos. Two things already work: with LAPE zeroed (no name or position conditioning), weight-space R² lands close to their reported median on the local transformer; on stock GPT-2 with 1D norms and biases exact, `theta-200m` avoids severe amplitude-matched PCA logit blowups by a wide margin even when matrix error is higher. Metrics and language loss still decouple: full raw decode scores worse than uniform guessing despite standard HF naming in LAPE (held-out status unknown), and at 2× payload every weight-AE decode still sits above a held-out unigram baseline and behind INT8, even with exact 1D or heavily damped PCA.
 
-![GPT-2 124M weight compression vs. language loss](/posts/theta-200m/nafty1_metrics_vs_function.png)
+<figure class="theta-chart" data-chart="c1">
+<noscript><img src="/posts/theta-200m/nafty1_metrics_vs_function.png" alt="GPT-2 124M weight compression vs. language loss" loading="lazy" decoding="async"></noscript>
+</figure>
 
 ## 1D sensitivity and window refinement
 
 A tiny set of 1D parameters explains much of the raw GPT-2 loss jump: LayerNorm weights span orders of magnitude, corrupting only 1D terms spikes layer-3 residual activations severalfold, and restoring norms and biases removes most of the gap. Interactions are non-additive; restoring all MLP weights alone can make loss worse. The pattern is architecture dependent: my local RMSNorm transformer has narrow norm weights and almost no jump. In the official notebook, long-window relative squared error likely lets multi-window matrices dominate updates while small norms drift backward in weight space across six ViT-S seeds and two LM1B GPT-2 models; restoring 0-step norms does not help ViT-S accuracy and is mixed on the two LM1B models.
 
-![1D sensitivity in GPT-2 and window refinement drift](/posts/theta-200m/nafty2_scale_bottlenecks.png)
+<figure class="theta-chart" data-chart="c2">
+<noscript><img src="/posts/theta-200m/nafty2_scale_bottlenecks.png" alt="1D sensitivity in GPT-2 and window refinement drift" loading="lazy" decoding="async"></noscript>
+</figure>
 
 ## Isolating the ViT-S classifier head
 
 On ViT-S CIFAR-10, ten steps of latent refinement recover a large chunk of raw decode accuracy, showing the latent space carries usable classifier features. The bottleneck is the tiny head at 0.018% of parameters: small amplitude inside one long window leaves reconstruction error almost flat after ten steps. After tuning a minimum-RMS target on seed 0 and choosing a head-only rule over a broader 79-tensor rule after seeing seeds 1–2, rescaling only the two head tensors before encoding and dividing back after decoding improved ten-step accuracy on three untouched seeds (3–5) too. Accuracy still trails the original model; the same move hurt GPT-2 positional embeddings, so it works as a diagnostic of per-tensor scale imbalance, not a drop-in trick.
 
-![ViT-S CIFAR-10 rescaling the classifier head](/posts/theta-200m/nafty3_vit_head_mechanism.png)
+<figure class="theta-chart" data-chart="c3">
+<noscript><img src="/posts/theta-200m/nafty3_vit_head_mechanism.png" alt="ViT-S CIFAR-10 rescaling the classifier head" loading="lazy" decoding="async"></noscript>
+</figure>
 
 One implementation detail matters for GPT-2: Hugging Face aliases `wte` and `lm_head`, so `pipe.encode()` encodes both copies independently; averaging the two decoded copies gave clear gains on three of four runs tested (with a small -0.16 nat shift on LM1B seed 0, near run-to-run noise), and single-copy deduplication showed the same pattern on the three runs tested. These checks suggest three things to try in larger or future autoencoders: per-tensor scale normalization, sensitivity-aware refinement weighting, and tied-parameter deduplication. Full tables, search history, scripts, and negative results (including a null cross-architecture layer-role probe) are in the [companion appendix](#technical-appendix--ablation-logs-weightspacelabstheta-200m).
 
