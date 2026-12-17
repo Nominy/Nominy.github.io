@@ -1,0 +1,390 @@
+---
+/**
+ * Interactive charts for the KL-VOI post. Markdown places
+ * <figure class="voi-chart" data-chart="v1|v2|v3|v4"> with a <noscript> PNG fallback;
+ * src/lib/voi-charts.ts mounts the interactive views. Colors follow the site's
+ * light/dark custom properties (matching ThetaCharts).
+ */
+---
+
+<script>
+  if (document.querySelector('figure.voi-chart')) {
+    import('../lib/voi-charts').then(({ mountVoiCharts }) => mountVoiCharts());
+  }
+</script>
+
+<style is:global>
+  .voi-chart {
+    position: relative;
+    container-type: inline-size;
+    font-family: var(--sans);
+    font-size: 1rem;
+    line-height: 1.4;
+    color: var(--fg);
+
+    --vc-bar: #c8c4b8;
+    --vc-green: #3c6e54;
+    --vc-blue: #46637f;
+    --vc-amber: #b57b2a;
+    --vc-warn: #6b6860;
+    --vc-refline: rgb(31 30 29 / 0.45);
+    --vc-soft: rgb(154 74 48 / 0.1);
+    --vc-soft-strong: rgb(154 74 48 / 0.16);
+    --vc-tip-bg: #ffffff;
+    --vc-shadow: 0 12px 32px rgb(20 20 19 / 0.14), 0 1px 3px rgb(20 20 19 / 0.08);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .voi-chart {
+      --vc-bar: #57544c;
+      --vc-green: #6db08a;
+      --vc-blue: #83a7c7;
+      --vc-amber: #d9a154;
+      --vc-warn: #a6a39a;
+      --vc-refline: rgb(232 230 220 / 0.45);
+      --vc-soft: rgb(221 154 124 / 0.11);
+      --vc-soft-strong: rgb(221 154 124 / 0.18);
+      --vc-tip-bg: #2b2a27;
+      --vc-shadow: 0 12px 32px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.4);
+    }
+  }
+
+  .voi-chart:not([data-ready]) { min-height: 21rem; }
+  .voi-chart noscript img { width: 100%; }
+
+  .voi-chart button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    text-align: inherit;
+    cursor: default;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .vc-card {
+    --lab: 11.5rem;
+    --num: 4.5rem;
+    --gap: 0.85rem;
+    background: var(--bg);
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    padding: 1.35rem 1.55rem 1rem;
+  }
+
+  .vc-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+  .vc-title {
+    font-family: var(--serif);
+    font-size: 1.2rem;
+    font-weight: 500;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    color: var(--heading);
+  }
+  .vc-sub {
+    margin-top: 0.25rem;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--muted);
+  }
+  .vc-pill {
+    flex-shrink: 0;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    white-space: nowrap;
+    color: var(--muted);
+    background: var(--tint);
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    padding: 0.2rem 0.65rem;
+  }
+
+  .vc-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0.85rem 0 0.75rem;
+  }
+  .voi-chart button.vc-tab {
+    cursor: pointer;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    padding: 0.28rem 0.68rem;
+    border-radius: 999px;
+    border: 1px solid var(--rule);
+    color: var(--muted);
+    background: transparent;
+    transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  }
+  .voi-chart button.vc-tab:hover {
+    color: var(--heading);
+    border-color: var(--rule-strong);
+  }
+  .voi-chart button.vc-tab.is-selected {
+    color: var(--accent);
+    background: var(--vc-soft);
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+
+  .vc-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1.05rem;
+    margin: 0.2rem 0 0.55rem;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+  .vc-key {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.38rem;
+  }
+  .vc-key i {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+  .vc-key i.vc-key-dot { border-radius: 50%; }
+  .vc-key i.vc-key-dash {
+    height: 0;
+    border-top: 2px dashed var(--fg);
+    opacity: 0.55;
+    border-radius: 0;
+  }
+
+  /* Bar rows */
+  .vc-rows { position: relative; }
+  .vc-overlay {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--lab) + var(--gap));
+    right: calc(var(--num) + var(--gap));
+    pointer-events: none;
+  }
+  .vc-overlay i {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-left: 1.5px dashed var(--vc-refline);
+  }
+  .vc-axis {
+    display: grid;
+    grid-template-columns: var(--lab) minmax(0, 1fr) var(--num);
+    column-gap: var(--gap);
+    height: 1.25rem;
+    align-items: end;
+  }
+  .vc-axis-plot { position: relative; height: 100%; }
+  .vc-ref {
+    position: absolute;
+    bottom: 0.1rem;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    white-space: nowrap;
+    color: var(--muted);
+    transform: translateX(-50%);
+  }
+
+  .voi-chart .vc-row {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: var(--lab) minmax(0, 1fr) var(--num);
+    column-gap: var(--gap);
+    align-items: center;
+    width: 100%;
+    min-height: 2.35rem;
+    padding: 0.3rem 0;
+    cursor: pointer;
+  }
+  .vc-row::before {
+    content: '';
+    position: absolute;
+    inset: 0 -0.55rem;
+    z-index: -1;
+    border-radius: 6px;
+    transition: background-color 0.12s ease;
+  }
+  .vc-row:hover::before,
+  .vc-row.is-active::before { background: var(--tint); }
+  .vc-row.is-hero::before { background: var(--vc-soft); }
+  .vc-row.is-hero:hover::before,
+  .vc-row.is-hero.is-active::before { background: var(--vc-soft-strong); }
+  .vc-row:focus-visible { outline: none; }
+  .vc-row:focus-visible::before { box-shadow: inset 0 0 0 2px var(--accent); }
+
+  .vc-label {
+    font-size: 0.88rem;
+    font-weight: 500;
+    line-height: 1.25;
+    color: var(--heading);
+  }
+  .vc-sublabel {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .vc-track {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 1.2rem;
+  }
+  .vc-bar {
+    height: 11px;
+    border-radius: 3px;
+    background: var(--vc-bar);
+    transition: width 0.22s ease, opacity 0.12s ease;
+  }
+  .vc-k-hero .vc-bar { background: var(--accent); }
+  .vc-k-blue .vc-bar { background: var(--vc-blue); }
+  .vc-k-green .vc-bar { background: var(--vc-green); }
+  .vc-k-amber .vc-bar { background: var(--vc-amber); }
+  .vc-k-warn .vc-bar { background: var(--vc-warn); }
+
+  .vc-val {
+    font-family: var(--mono);
+    font-size: 0.84rem;
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+  .vc-k-hero .vc-val { color: var(--accent); font-weight: 600; }
+  .vc-rows.has-active .vc-row:not(.is-active) .vc-bar { opacity: 0.45; }
+
+  /* Dual metric grid for live GPU chart */
+  .vc-split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.35rem;
+    margin-top: 0.35rem;
+  }
+  .vc-split-title {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 0.35rem;
+    font-family: var(--mono);
+  }
+  .vc-split .vc-card-inner {
+    --lab: 6.4rem;
+    --num: 4.3rem;
+    --gap: 0.6rem;
+  }
+
+  /* SVG curve plot */
+  .vc-curve {
+    position: relative;
+    margin-top: 0.25rem;
+    touch-action: pan-y;
+  }
+  .vc-curve svg { display: block; width: 100%; overflow: visible; }
+  .vc-grid { stroke: var(--rule); stroke-width: 1; }
+  .vc-refsvg { stroke: var(--vc-refline); stroke-width: 1.2; stroke-dasharray: 4 4; }
+  .vc-tick { fill: var(--muted); font-family: var(--mono); font-size: 11px; }
+  .vc-line { fill: none; stroke-width: 2.3; stroke-linejoin: round; stroke-linecap: round; }
+  .vc-line--dashed { stroke-width: 1.7; stroke-dasharray: 5 4; }
+  .vc-guide { stroke: var(--rule-strong); stroke-width: 1; opacity: 0; }
+  .vc-curve svg.is-active .vc-guide { opacity: 1; }
+  .vc-pt { stroke: var(--bg); stroke-width: 1.6; }
+
+  .vc-foot {
+    margin-top: 0.85rem;
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--rule);
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+
+  /* Tooltip */
+  .vc-tip {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 20;
+    width: max-content;
+    max-width: min(20rem, calc(100% - 16px));
+    padding: 0.6rem 0.75rem 0.65rem;
+    background: var(--vc-tip-bg);
+    color: var(--fg);
+    border: 1px solid var(--rule-strong);
+    border-radius: 8px;
+    box-shadow: var(--vc-shadow);
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    line-height: 1.45;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(3px);
+    transition: opacity 0.12s ease, transform 0.12s ease, visibility 0s linear 0.12s;
+  }
+  .vc-tip.is-shown {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: opacity 0.12s ease, transform 0.12s ease;
+  }
+  .vc-tip-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.5rem;
+    font-weight: 600;
+    color: var(--heading);
+  }
+  .vc-tip-badge {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    font-weight: 500;
+    color: var(--accent);
+    background: var(--vc-soft-strong);
+    border-radius: 999px;
+    padding: 0.05rem 0.45rem;
+  }
+  .vc-tip dl {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 0.15rem 1rem;
+    margin: 0.4rem 0 0;
+  }
+  .vc-tip dt { color: var(--muted); }
+  .vc-tip dd {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: var(--heading);
+  }
+  .vc-tip-note {
+    margin: 0.4rem 0 0;
+    color: var(--muted);
+    font-size: 0.76rem;
+  }
+
+  @container (max-width: 600px) {
+    .vc-card {
+      --lab: 7.5rem;
+      --num: 3.6rem;
+      --gap: 0.55rem;
+      padding: 1.05rem 0.95rem 0.85rem;
+    }
+    .vc-split { grid-template-columns: 1fr; gap: 1rem; }
+    .vc-head { flex-direction: column; gap: 0.5rem; }
+    .vc-title { font-size: 1.08rem; }
+    .vc-label { font-size: 0.8rem; }
+  }
+</style>

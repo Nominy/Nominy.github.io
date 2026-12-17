@@ -12,7 +12,7 @@ const postsCollection = defineCollection({
         alt: z.string()
       }),
       tags: z.array(z.string()),
-      embed: z.enum(["jxl-blind-test", "theta-charts"]).optional()
+      embed: z.enum(["jxl-blind-test", "theta-charts", "voi-charts"]).optional()
     })
 });
 
