@@ -46,3 +46,7 @@ What didnt work:
 This approach mainly shines on long reasoning, when the model writes short direct solution (like Qwen3-4B-Instruct writing ~287 tokens on math, where EAT gets 0.675 on GSM8K and 0.445 on MATH-500 vs my 0.613 and 0.414), other simple approaches work better, but with long thinking mine wins in efficiency.
 
 But currently is the age of long thinking and big models with huge vocabularies, and i hope this approach could work at such level some day.
+
+## Addendum
+
+[Code and raw results](https://github.com/Nominy/kl-voi-halting) · [Probe weights (Qwen3.5-4B and Huginn-3.5B)](https://huggingface.co/Nafty/kl-voi-probes)
