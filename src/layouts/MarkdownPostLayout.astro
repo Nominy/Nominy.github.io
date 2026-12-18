@@ -4,6 +4,7 @@ import { formatDate, tagSlug } from '../lib/site';
 import BlindTestEmbed from '../components/BlindTestEmbed.astro';
 import ThetaCharts from '../components/ThetaCharts.astro';
 import VoiCharts from '../components/VoiCharts.astro';
+import BeliefCharts from '../components/BeliefCharts.astro';
 
 const { frontmatter } = Astro.props;
 const isRu = Astro.url.pathname.startsWith('/ru');
@@ -42,6 +43,7 @@ const image = frontmatter.image?.url ?? frontmatter.image?.src;
     {frontmatter.embed === 'jxl-blind-test' && <BlindTestEmbed />}
     {frontmatter.embed === 'theta-charts' && <ThetaCharts />}
     {frontmatter.embed === 'voi-charts' && <VoiCharts />}
+    {frontmatter.embed === 'belief-charts' && <BeliefCharts />}
 
     <div class="prose">
       <slot />
