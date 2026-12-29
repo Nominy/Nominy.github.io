@@ -1,13 +1,24 @@
 ---
 import { SITE_TITLE } from '../lib/site';
+
+const isRu = Astro.url.pathname.startsWith('/ru');
+const favoritesHref = 'https://www.google.com/preferences/favorites?q=nafty.is-a.dev';
 ---
 
 <footer class="site-footer">
   <div class="column">
     <p>© {new Date().getFullYear()} {SITE_TITLE}</p>
-    <nav aria-label="Elsewhere">
+    <nav aria-label={isRu ? 'Другие ссылки' : 'Elsewhere'}>
       <a href="https://github.com/Nominy" rel="me noopener">GitHub</a>
       <a href="/rss.xml">RSS</a>
+      <a
+        href={favoritesHref}
+        target="_blank"
+        rel="noopener"
+        title={isRu
+          ? 'Добавить Naft San в избранное в Google Поиске'
+          : 'Add Naft San to your favorites in Google Search'}
+      >{isRu ? 'В избранное в Google' : 'Add to favorites'}</a>
     </nav>
   </div>
 </footer>
