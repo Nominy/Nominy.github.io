@@ -136,7 +136,7 @@ The blind test has obvious problems. I'm the one who trained the model, so it on
 
 ## Links
 
-- The blind test with 10 rounds: [nafty.is-a.dev/jxl-blind-test](/jxl-blind-test/)
+- The blind test with 10 rounds: [naft.ing/jxl-blind-test](/jxl-blind-test/)
 - Code: [github.com/Nominy/jxl-art-rlhf](https://github.com/Nominy/jxl-art-rlhf)
 - Every checkpoint, click and image from the run: [huggingface.co/Nafty/jxl-art-rlhf](https://huggingface.co/Nafty/jxl-art-rlhf)
 - The human gallery: [jpegxl.info/art](https://jpegxl.info/art/), and the [online editor](https://www.januschka.com/jxl-art/)

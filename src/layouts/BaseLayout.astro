@@ -36,7 +36,7 @@ const {
 
 const pathname = Astro.url.pathname;
 const isRu = pathname.startsWith('/ru');
-const site = Astro.site ?? new URL('https://nafty.is-a.dev');
+const site = Astro.site ?? new URL('https://naft.ing');
 const canonical = new URL(pathname, site).toString();
 const alternates = await localeAlternates(pathname);
 const ogImage = image ? new URL(image, site).toString() : undefined;
@@ -58,6 +58,7 @@ const ogImage = image ? new URL(image, site).toString() : undefined;
     {alternates.en && <link rel="alternate" hreflang="en" href={new URL(alternates.en, site).toString()} />}
     {alternates.ru && <link rel="alternate" hreflang="ru" href={new URL(alternates.ru, site).toString()} />}
     <link rel="alternate" type="application/rss+xml" title={SITE_TITLE} href={new URL('/rss.xml', site).toString()} />
+    <link rel="sitemap" href={new URL('/sitemap.xml', site).toString()} />
     <meta property="og:site_name" content={SITE_TITLE} />
     <meta property="og:type" content={ogType} />
     <meta property="og:title" content={pageTitle ?? SITE_TITLE} />

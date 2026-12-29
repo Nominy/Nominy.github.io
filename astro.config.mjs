@@ -4,7 +4,7 @@ import rehypeFigures from './src/lib/rehype-figures.mjs';
 
 // https://astro.build/config
 export default defineConfig({
-  site: 'https://nafty.is-a.dev',
+  site: 'https://naft.ing',
   integrations: [tailwind()],
   i18n: { locales: ['en', 'ru'], defaultLocale: 'en' },
   markdown: {
